@@ -1,0 +1,15 @@
+# 依赖
+node_modules/
+
+# 测试产物
+tests/screenshots/
+coverage/
+.tmp/
+*.log
+
+# 构建中间产物（注意：docs/download/picpick-extension.zip 需要随官网一起发布，故不忽略）
+dist/
+
+# 系统文件
+.DS_Store
+Thumbs.db
