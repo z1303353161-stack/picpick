@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="拾图 PicPick">
+  <defs>
+    <linearGradient id="pp-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d9488"/>
+      <stop offset="1" stop-color="#0f766e"/>
+    </linearGradient>
+    <clipPath id="pp-card"><rect x="12.8" y="14.08" width="32" height="28.16" rx="4.48"/></clipPath>
+  </defs>
+  <rect x="2.56" y="2.56" width="58.88" height="58.88" rx="14.08" fill="url(#pp-bg)"/>
+  <rect x="12.8" y="14.08" width="32" height="28.16" rx="4.48" fill="#fff"/>
+  <g clip-path="url(#pp-card)">
+    <polygon points="12.8,42.24 12.8,37.12 23.04,26.88 30.08,33.92 33.92,30.08 44.8,39.68 44.8,42.24" fill="#0f766e"/>
+    <circle cx="37.44" cy="21.44" r="3.52" fill="#f97316"/>
+  </g>
+  <circle cx="44.8" cy="43.52" r="13.12" fill="url(#pp-bg)"/>
+  <circle cx="44.8" cy="43.52" r="10.24" fill="#f97316"/>
+  <polyline points="40.19,43.78 43.65,47.23 49.66,40.19" fill="none" stroke="#fff" stroke-width="3.71" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
