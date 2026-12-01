@@ -143,7 +143,7 @@ function renderSvg() {
     `x="${s(x0)}" y="${s(y0)}" width="${s(x1 - x0)}" height="${s(y1 - y0)}" rx="${s(r)}"`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="拾图 PicPick">
   <defs>
-    <linearGradient id="pp-bg" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="pp-bg" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="${hex(COLORS.tealTop)}"/>
       <stop offset="1" stop-color="${hex(COLORS.tealBottom)}"/>
     </linearGradient>
