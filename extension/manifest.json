@@ -31,5 +31,30 @@
     "*://*.pinduoduo.com/*",
     "*://*.yangkeduo.com/*",
     "*://*.pddpic.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://item.taobao.com/*",
+        "*://detail.tmall.com/*",
+        "*://chaoshi.detail.tmall.com/*",
+        "*://item.jd.com/*",
+        "*://item.m.jd.com/*",
+        "*://mobile.yangkeduo.com/*",
+        "*://mobile.pinduoduo.com/*",
+        "*://mms.pinduoduo.com/*"
+      ],
+      "js": [
+        "shared/constants.js",
+        "shared/url-utils.js",
+        "shared/platform.js",
+        "shared/settings.js",
+        "content/extractor.js",
+        "content/auto-scroll.js",
+        "content/widget.js",
+        "content/main.js"
+      ],
+      "run_at": "document_idle"
+    }
   ]
 }
