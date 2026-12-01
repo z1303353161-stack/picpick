@@ -4,9 +4,9 @@
  *       安装 / 更新后为已打开的商品页补注入内容脚本；把下载长连接交给下载管理器。
  * 注意：service worker 随时可能被回收，这里不在全局变量里保存跨事件的状态。
  */
-importScripts('../shared/constants.js', '../shared/platform.js');
+importScripts('../shared/constants.js', '../shared/platform.js', '../shared/filename.js', 'download-manager.js');
 
-const { MSG, STORAGE, CONTENT_SCRIPT_FILES } = PicPick.constants;
+const { MSG, STORAGE, CONTENT_SCRIPT_FILES, PORT_DOWNLOAD, DL } = PicPick.constants;
 const { detectProductPage, CONTENT_MATCHES } = PicPick.platform;
 
 const BADGE_COLOR = '#F97316';
@@ -113,6 +113,16 @@ chrome.action.onClicked.addListener(async (tab) => {
   } catch (error) {
     await flashBadge(tab.id, '无法在当前页面运行，请刷新页面后重试');
   }
+});
+
+/* ---------------- 下载任务 ---------------- */
+
+// 结果页通过长连接提交下载任务；长连接上的消息也能让 service worker 在任务期间保持活跃
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== PORT_DOWNLOAD) return;
+  port.onMessage.addListener((message) => {
+    if (message && message.type === DL.START) PicPick.downloadManager.runJob(port, message.job);
+  });
 });
 
 /* ---------------- 安装 / 更新 ---------------- */

@@ -34,6 +34,23 @@
     onCopy: (item) => copyText(item.url, '已复制图片链接'),
   });
 
+  const downloader = PicPick.downloadPanel.create({
+    onBusyChange: (busy) => {
+      $('btn-download').dataset.busy = String(busy);
+      updateCounts();
+    },
+    toast: (message) => showToast(message),
+    // 重试只针对失败项，沿用原来的文件名（序号不变），ZIP 模式下另存为“…_补充.zip”
+    buildRetryJob: (job, failures) => ({
+      items: failures.map(({ index, url, fileName }) => ({ index, url, fileName })),
+      options: {
+        ...job.options,
+        zip: job.options.zip && failures.length > 1,
+        zipName: PicPick.filename.buildZipName(state.record && state.record.title, '补充'),
+      },
+    }),
+  });
+
   /* ---------------- 工具函数 ---------------- */
 
   function describeItem(item) {
@@ -379,6 +396,28 @@
     update();
   }
 
+  /* ---------------- 下载 ---------------- */
+
+  /** 按当前显示顺序给已选图片编号：商品图_001.png、商品图_002.png … */
+  function startDownload() {
+    const selected = M.selectedVisible(state.visible);
+    if (!selected.length || downloader.isRunning() || !state.record) return;
+    const total = selected.length;
+    const { filename } = PicPick;
+    downloader.start({
+      items: selected.map((item, i) => ({
+        index: item.id,
+        url: item.url,
+        fileName: filename.buildFileName(i + 1, total),
+      })),
+      options: {
+        folder: state.settings.useFolder ? filename.buildFolderName(state.record.title) : '',
+        zip: state.settings.zip && total > 1,
+        zipName: filename.buildZipName(state.record.title),
+      },
+    });
+  }
+
   /* ---------------- 控件 ---------------- */
 
   function applySettingsToControls(settings) {
@@ -412,6 +451,7 @@
       const urls = state.visible.map((item) => item.url);
       if (urls.length) copyText(urls.join('\n'), `已复制 ${urls.length} 条图片链接`);
     });
+    $('btn-download').addEventListener('click', startDownload);
 
     const range = $('min-size');
     range.addEventListener('input', () => {
