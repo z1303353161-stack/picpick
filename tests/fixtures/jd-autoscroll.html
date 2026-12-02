@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>懒加载测试商品【行情 报价 价格 评测】-京东</title>
+  <style>
+    body { margin: 0; font-family: sans-serif; }
+    .spacer { height: 3200px; background: linear-gradient(#fff, #eef2ee); }
+    #J-detail-content img { display: block; width: 750px; height: 1000px; }
+  </style>
+</head>
+<body>
+  <div class="sku-name">懒加载测试商品</div>
+  <img src="//img14.360buyimg.com/n1/s450x450_jfs/t1/100001/1/1001/200000/abcdef0000000001.jpg" alt="主图">
+  <div class="spacer"></div>
+  <div id="J-detail-content"></div>
+  <script>
+    // 模拟京东“商品介绍”：详情图不在初始 HTML 里，滚动到附近时才通过接口插入页面
+    (function () {
+      var loaded = false;
+      function check() {
+        var box = document.getElementById('J-detail-content');
+        if (loaded || box.getBoundingClientRect().top > window.innerHeight + 200) return;
+        loaded = true;
+        ['detail000000001.jpg', 'detail000000002.jpg'].forEach(function (name) {
+          var img = document.createElement('img');
+          img.src = '//img30.360buyimg.com/sku/jfs/t1/100003/3/3003/400000/' + name;
+          box.appendChild(img);
+        });
+      }
+      window.addEventListener('scroll', check, { passive: true });
+    })();
+  </script>
+</body>
+</html>

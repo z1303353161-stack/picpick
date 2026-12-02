@@ -99,6 +99,8 @@
   /** 保存一个 Blob URL 到默认下载目录，完成后通知 offscreen 回收 */
   async function saveBlobUrl(blobUrl, filename) {
     try {
+      // 最后一道防线：路径中任何一段不合法都不交给 downloads API（否则会得到含糊的 Invalid filename）
+      if (!isSafeRelativePath(filename)) throw new Error('文件名包含不支持的字符');
       const downloadId = await chrome.downloads.download({
         url: blobUrl,
         filename,
@@ -125,7 +127,7 @@
     await Promise.all(runners);
   }
 
-  /** 校验并整理来自结果页的任务，防止异常数据写出非法路径 */
+  /** 校验并整理来自结果页的任务，防止异常数据写出非法路径（文件名必须是不含目录的纯文件名） */
   function normalizeJob(job) {
     const items = (job && Array.isArray(job.items) ? job.items : [])
       .filter(
@@ -134,12 +136,17 @@
           typeof item.url === 'string' &&
           /^(https?:|data:image\/)/i.test(item.url) &&
           typeof item.fileName === 'string' &&
-          isSafeRelativePath(item.fileName)
+          /\.png$/i.test(item.fileName) &&
+          sanitizeSegment(item.fileName, '', 200) === item.fileName
       )
       .map((item) => ({ index: Number(item.index), url: item.url, fileName: item.fileName }));
     const options = (job && job.options) || {};
     const folder = options.folder ? sanitizeSegment(options.folder) : '';
-    const zipName = isSafeRelativePath(options.zipName || '') ? options.zipName : `${sanitizeSegment('')}.zip`;
+    const rawZipName = typeof options.zipName === 'string' ? options.zipName : '';
+    const zipName =
+      /\.zip$/i.test(rawZipName) && sanitizeSegment(rawZipName, '', 200) === rawZipName
+        ? rawZipName
+        : `${sanitizeSegment('')}.zip`;
     return { items, folder, zip: Boolean(options.zip) && items.length > 1, zipName };
   }
 
