@@ -155,7 +155,11 @@ describe.skipIf(!hasChrome())('官网 docs/（headless Chrome）', () => {
     expect(await page.evaluate(() => document.documentElement.classList.contains('js'))).toBe(true);
 
     const refs = await page.$$eval('[href], [src]', (els) =>
-      els.map((el) => el.getAttribute('href') || el.getAttribute('src')).filter(Boolean)
+      els
+        // 页脚指向 GitHub 仓库的外链只是导航链接，不会加载任何外部资源
+        .filter((el) => !(el.tagName === 'A' && /^https:\/\/github\.com\//.test(el.getAttribute('href') || '')))
+        .map((el) => el.getAttribute('href') || el.getAttribute('src'))
+        .filter(Boolean)
     );
     const absolute = refs.filter((ref) => /^(?:[a-z]+:)?\/\//i.test(ref) || ref.startsWith('/'));
     expect(absolute).toEqual([]);

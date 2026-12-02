@@ -2,7 +2,10 @@
 
 > 在淘宝、天猫、京东、拼多多的商品详情页一键提取商品图片，还原高清原图，统一转成 PNG 批量下载或打包 ZIP。
 
-拾图是一个 Chrome 插件（Manifest V3），配套一个纯静态官网（`docs/`，可直接发布到 GitHub Pages）。所有处理都在本机浏览器内完成，不上传任何图片或浏览数据。
+拾图是一个 Chrome 插件（Manifest V3），配套一个纯静态官网（`docs/`，通过 GitHub Pages 发布）。所有处理都在本机浏览器内完成，不上传任何图片或浏览数据。
+
+- 官网（GitHub Pages）：<https://z1303353161-stack.github.io/picpick/>
+- 源码仓库：<https://github.com/z1303353161-stack/picpick>
 
 ## 功能
 
