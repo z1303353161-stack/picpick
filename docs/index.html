@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>拾图 PicPick - 电商商品图提取与批量下载插件</title>
+  <meta name="description" content="拾图是一款 Chrome 插件：在淘宝、天猫、京东、拼多多商品详情页一键提取主图、SKU 图和详情图，自动还原高清原图，统一转为 PNG 批量下载或打包 ZIP。">
+  <meta name="theme-color" content="#0F766E">
+  <link rel="icon" type="image/svg+xml" href="assets/img/logo.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <!-- 产品图形符号：Logo 与示意图中的商品轮廓 -->
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="logo-bg" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#0d9488"/><stop offset="1" stop-color="#0f766e"/>
+      </linearGradient>
+      <clipPath id="logo-card"><rect x="12.8" y="14.08" width="32" height="28.16" rx="4.48"/></clipPath>
+    </defs>
+    <symbol id="logo" viewBox="0 0 64 64">
+      <rect x="2.56" y="2.56" width="58.88" height="58.88" rx="14.08" fill="url(#logo-bg)"/>
+      <rect x="12.8" y="14.08" width="32" height="28.16" rx="4.48" fill="#fff"/>
+      <g clip-path="url(#logo-card)">
+        <polygon points="12.8,42.24 12.8,37.12 23.04,26.88 30.08,33.92 33.92,30.08 44.8,39.68 44.8,42.24" fill="#0f766e"/>
+        <circle cx="37.44" cy="21.44" r="3.52" fill="#f97316"/>
+      </g>
+      <circle cx="44.8" cy="43.52" r="13.12" fill="url(#logo-bg)"/>
+      <circle cx="44.8" cy="43.52" r="10.24" fill="#f97316"/>
+      <polyline points="40.19,43.78 43.65,47.23 49.66,40.19" fill="none" stroke="#fff" stroke-width="3.71" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="shape-mug" viewBox="0 0 48 48">
+      <path d="M11 14h22v17a8 8 0 0 1-8 8h-6a8 8 0 0 1-8-8z" fill="currentColor"/>
+      <path d="M33 18h3a5 5 0 0 1 0 10h-3" fill="none" stroke="currentColor" stroke-width="3.2"/>
+      <path d="M17 6c-2 2 2 4 0 6M23 6c-2 2 2 4 0 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".6"/>
+    </symbol>
+    <symbol id="shape-bag" viewBox="0 0 48 48">
+      <path d="M10 17h28l-2.5 23h-23z" fill="currentColor"/>
+      <path d="M17 19v-5a7 7 0 0 1 14 0v5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="shape-bottle" viewBox="0 0 48 48">
+      <rect x="20" y="5" width="8" height="7" rx="1.5" fill="currentColor"/>
+      <path d="M19 12h10l4 7v19a4 4 0 0 1-4 4H19a4 4 0 0 1-4-4V19z" fill="currentColor"/>
+    </symbol>
+    <symbol id="shape-phones" viewBox="0 0 48 48">
+      <path d="M9 27v-4a15 15 0 0 1 30 0v4" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/>
+      <rect x="7" y="25" width="9" height="14" rx="3.5" fill="currentColor"/>
+      <rect x="32" y="25" width="9" height="14" rx="3.5" fill="currentColor"/>
+    </symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24">
+      <polyline points="6,12.5 10,16.5 18,8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+
+  <header class="site-header" id="top">
+    <nav class="nav container" aria-label="主导航">
+      <a class="brand" href="#top" aria-label="拾图 PicPick 首页">
+        <svg class="brand-logo" aria-hidden="true"><use href="#logo"/></svg>
+        <span class="brand-name">拾图</span>
+        <span class="brand-en">PicPick</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-menu" aria-label="打开菜单">
+        <span></span><span></span><span></span>
+      </button>
+      <ul class="nav-menu" id="nav-menu">
+        <li><a class="nav-link" href="#intro" data-section="intro">产品介绍</a></li>
+        <li><a class="nav-link" href="#features" data-section="features">核心功能</a></li>
+        <li><a class="nav-link" href="#install" data-section="install">安装步骤</a></li>
+        <li><a class="nav-link nav-cta" href="#download" data-section="download">下载插件</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <h1 class="hero-title" id="hero-title">打开商品详情页，<br>一键拾齐高清原图</h1>
+          <p class="hero-lead">拾图会找出主图、SKU 图、详情长图和背景图，把 <code>_50x50.jpg</code> 这样的缩略图还原成原图，勾选后统一转成 PNG，批量下载或打包成 ZIP。</p>
+          <div class="platforms">
+            <span class="platforms-label">支持平台</span>
+            <ul class="platform-list">
+              <li>淘宝</li><li>天猫</li><li>京东</li><li>拼多多</li>
+            </ul>
+          </div>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="#install">立即安装</a>
+            <a class="btn btn-secondary btn-lg" href="#features">查看功能</a>
+          </div>
+        </div>
+
+        <div class="hero-art" role="img" aria-label="示意图：在京东商品页点击「获取图片」后，页面里的商品图被整理到拾图结果页并全部勾选">
+          <div class="mock-browser">
+            <div class="mock-bar">
+              <span class="mock-dots"><i></i><i></i><i></i></span>
+              <span class="mock-url">item.jd.com/100012345678.html</span>
+            </div>
+            <div class="mock-page">
+              <div class="mock-media">
+                <div class="mock-main"><svg><use href="#shape-phones"/></svg></div>
+                <div class="mock-thumbs"><span></span><span></span><span></span><span></span></div>
+              </div>
+              <div class="mock-info">
+                <span class="mock-line w90"></span>
+                <span class="mock-line w65"></span>
+                <span class="mock-price">¥ 599.00</span>
+                <span class="mock-skus"><i></i><i></i><i></i></span>
+                <span class="mock-line thin w80"></span>
+                <span class="mock-line thin w55"></span>
+              </div>
+            </div>
+            <div class="mock-pill">
+              <svg aria-hidden="true"><use href="#logo"/></svg>
+              <span>获取图片</span>
+            </div>
+          </div>
+
+          <div class="mock-sheet">
+            <div class="sheet-head">
+              <span class="sheet-title">声屿 降噪耳机 Pro 2</span>
+              <span class="sheet-count">已选 5 张</span>
+            </div>
+            <ul class="sheet-grid">
+              <li style="--i:0;--fx:-150px;--fy:-190px;--fr:-9deg"><span class="tile tile-a"><svg><use href="#shape-phones"/></svg></span><b class="tick"><svg><use href="#icon-check"/></svg></b><span class="tile-name">商品图_001.png</span></li>
+              <li style="--i:1;--fx:-200px;--fy:-150px;--fr:7deg"><span class="tile tile-b"><svg><use href="#shape-phones"/></svg></span><b class="tick"><svg><use href="#icon-check"/></svg></b><span class="tile-name">商品图_002.png</span></li>
+              <li style="--i:2;--fx:-240px;--fy:-210px;--fr:-5deg"><span class="tile tile-c"><svg><use href="#shape-bag"/></svg></span><b class="tick"><svg><use href="#icon-check"/></svg></b><span class="tile-name">商品图_003.png</span></li>
+              <li style="--i:3;--fx:-120px;--fy:-90px;--fr:10deg"><span class="tile tile-d"><svg><use href="#shape-mug"/></svg></span><b class="tick"><svg><use href="#icon-check"/></svg></b><span class="tile-name">商品图_004.png</span></li>
+              <li style="--i:4;--fx:-260px;--fy:-120px;--fr:-12deg"><span class="tile tile-e"><svg><use href="#shape-bottle"/></svg></span><b class="tick"><svg><use href="#icon-check"/></svg></b><span class="tile-name">商品图_005.png</span></li>
+              <li class="is-off" style="--i:5;--fx:-180px;--fy:-60px;--fr:6deg"><span class="tile tile-f"><svg><use href="#shape-mug"/></svg></span><b class="tick"></b><span class="tile-name">未勾选</span></li>
+            </ul>
+            <div class="sheet-foot">
+              <span class="sheet-format">统一转为 PNG</span>
+              <span class="sheet-download">下载选中</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section intro" id="intro" aria-labelledby="intro-title">
+      <div class="container">
+        <header class="section-head reveal">
+          <h2 class="section-title" id="intro-title">存商品图，本来不该这么费劲</h2>
+          <p class="section-lead">做竞品分析、找详情页参考、给群里转发商品，都离不开商品图。可浏览器只会让你一张张右键另存，拾图把这件事一次做完。</p>
+        </header>
+
+        <div class="compare reveal">
+          <div class="compare-head" aria-hidden="true">
+            <span>问题</span><span>以前</span><span>用拾图</span>
+          </div>
+          <dl class="compare-list">
+            <div class="compare-row">
+              <dt>图片分散</dt>
+              <dd class="before">主图在轮播里，SKU 图藏在选项按钮上，详情图要滚到底才加载，有的还写在 CSS 背景里。</dd>
+              <dd class="after">一次扫描图片标签、<code>srcset</code>、十余种懒加载属性和背景图，还能自动滚动，把没加载的图也找出来。</dd>
+            </div>
+            <div class="compare-row">
+              <dt>无法批量保存</dt>
+              <dd class="before">右键「图片另存为」一张张存，几十张详情图要点几十次，还容易漏掉。</dd>
+              <dd class="after">结果页默认全选，点一次「下载选中」就全部保存，也可以打包成一个 ZIP。</dd>
+            </div>
+            <div class="compare-row">
+              <dt>格式不统一</dt>
+              <dd class="before">同一个商品混着 WEBP、AVIF、JPG，有的修图和办公软件打不开。</dd>
+              <dd class="after">下载时统一转成 PNG，修图、排版、做 PPT 都能直接用。</dd>
+            </div>
+            <div class="compare-row">
+              <dt>缩略图不是原图</dt>
+              <dd class="before">页面上显示的是 <code>_50x50.jpg</code>、<code>/n5/</code> 这样的缩略图，存下来又小又糊。</dd>
+              <dd class="after">识别淘宝、京东、拼多多的图片地址规则，自动换成原图地址再下载。</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="section features" id="features" aria-labelledby="features-title">
+      <div class="container">
+        <header class="section-head reveal">
+          <h2 class="section-title" id="features-title">找图、挑图、存图，一个插件做完</h2>
+          <p class="section-lead">从点下按钮到文件落进下载文件夹，中间每一步拾图都替你处理好了。</p>
+        </header>
+
+        <ul class="feature-grid">
+          <li class="feature-card reveal" style="--delay:0ms">
+            <svg class="feature-icon" viewBox="0 0 48 48" aria-hidden="true">
+              <rect x="5" y="15" width="38" height="18" rx="9" fill="#0F766E"/>
+              <rect x="11" y="20" width="8" height="8" rx="2" fill="#fff"/>
+              <rect x="22" y="22" width="15" height="4" rx="2" fill="#D3EEE9"/>
+              <circle cx="38" cy="36" r="7" fill="#F97316"/>
+              <path d="M38 32v8M34 36h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+            <h3 class="feature-title">一键提取</h3>
+            <p class="feature-text">商品详情页右下角出现「获取图片」按钮，点一下扫描整页，结果在新标签页打开。不想看到按钮时可以最小化。</p>
+          </li>
+          <li class="feature-card reveal" style="--delay:60ms">
+            <svg class="feature-icon" viewBox="0 0 48 48" aria-hidden="true">
+              <path d="M7 10h34l-13 15v12l-8 4V25z" fill="#D3EEE9" stroke="#0F766E" stroke-width="2.4" stroke-linejoin="round"/>
+              <circle cx="36" cy="35" r="8" fill="#F97316"/>
+              <path d="M32.5 35.2l2.4 2.4 4.6-4.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <h3 class="feature-title">智能过滤</h3>
+            <p class="feature-text">自动去掉图标、logo、占位图和 1×1 像素图。最小尺寸默认 100 × 100，在结果页可以随时调整。</p>
+          </li>
+          <li class="feature-card reveal" style="--delay:120ms">
+            <svg class="feature-icon" viewBox="0 0 48 48" aria-hidden="true">
+              <rect x="6" y="8" width="16" height="14" rx="3" fill="#0F766E"/>
+              <rect x="26" y="8" width="16" height="14" rx="3" fill="#99D9CE"/>
+              <rect x="6" y="26" width="16" height="14" rx="3" fill="#99D9CE"/>
+              <rect x="26" y="26" width="16" height="14" rx="3" fill="#0F766E"/>
+              <circle cx="34" cy="33" r="3" fill="#F97316"/>
+            </svg>
+            <h3 class="feature-title">集中预览</h3>
+            <p class="feature-text">所有图片排成网格，标出真实尺寸和格式。点开大图后，用方向键左右切换，按空格勾选。</p>
+          </li>
+          <li class="feature-card reveal" style="--delay:0ms">
+            <svg class="feature-icon" viewBox="0 0 48 48" aria-hidden="true">
+              <rect x="6" y="7" width="36" height="9" rx="4.5" fill="#D3EEE9"/>
+              <rect x="6" y="20" width="36" height="9" rx="4.5" fill="#D3EEE9"/>
+              <rect x="6" y="33" width="36" height="9" rx="4.5" fill="#D3EEE9"/>
+              <circle cx="11.5" cy="11.5" r="3.5" fill="#F97316"/>
+              <circle cx="11.5" cy="24.5" r="3.5" fill="#fff" stroke="#0F766E" stroke-width="1.8"/>
+              <circle cx="11.5" cy="37.5" r="3.5" fill="#F97316"/>
+              <path d="M19 11.5h17M19 24.5h13M19 37.5h15" stroke="#0F766E" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+            <h3 class="feature-title">自由勾选</h3>
+            <p class="feature-text">默认全选，支持反选和清空；按格式筛选、按尺寸排序，已选几张始终显示在工具栏上。</p>
+          </li>
+          <li class="feature-card reveal" style="--delay:60ms">
+            <svg class="feature-icon" viewBox="0 0 48 48" aria-hidden="true">
+              <rect x="4" y="9" width="17" height="21" rx="3" fill="#D3EEE9"/>
+              <rect x="27" y="18" width="17" height="21" rx="3" fill="#0F766E"/>
+              <path d="M14 36c0 4 4 6 9 6M30 12c0-4-4-6-9-6" fill="none" stroke="#F97316" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M20 39.5l3 2.5-3 2.6M24 3.5l-3 2.5 3 2.6" fill="none" stroke="#F97316" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <text x="35.5" y="32" text-anchor="middle" font-size="7" font-weight="700" fill="#fff" font-family="Arial, sans-serif">PNG</text>
+            </svg>
+            <h3 class="feature-title">统一 PNG</h3>
+            <p class="feature-text">JPG、WEBP、AVIF 在浏览器里直接转成无损 PNG；原本就是 PNG 的图保持原样，不会重新压缩。</p>
+          </li>
+          <li class="feature-card reveal" style="--delay:120ms">
+            <svg class="feature-icon" viewBox="0 0 48 48" aria-hidden="true">
+              <path d="M8 14a4 4 0 0 1 4-4h8l4 4h12a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4z" fill="#0F766E"/>
+              <rect x="22" y="14" width="4" height="3" fill="#99D9CE"/><rect x="22" y="19" width="4" height="3" fill="#99D9CE"/>
+              <rect x="22" y="24" width="4" height="3" fill="#99D9CE"/>
+              <circle cx="37" cy="37" r="8" fill="#F97316"/>
+              <path d="M37 32.5v8.5M33.6 37.6l3.4 3.4 3.4-3.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <h3 class="feature-title">批量与 ZIP 下载</h3>
+            <p class="feature-text">文件按 <code>商品图_001.png</code> 连续编号，放进以商品标题命名的文件夹；多张时可以打包成一个 ZIP，失败的图片可单独重试。</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section install" id="install" aria-labelledby="install-title">
+      <div class="container install-inner">
+        <header class="section-head reveal">
+          <h2 class="section-title" id="install-title">四步装好，不用登录应用商店</h2>
+          <p class="section-lead">拾图以“已解压的扩展程序”方式安装，适用于 Chrome 116 及以上版本，Edge 等 Chromium 内核浏览器同样可用。</p>
+        </header>
+
+        <ol class="timeline">
+          <li class="step reveal">
+            <span class="step-num" aria-hidden="true">1</span>
+            <div class="step-body">
+              <h3 class="step-title">下载插件压缩包并解压</h3>
+              <p class="step-text">点击本页的「下载插件」，得到 <code>picpick-extension.zip</code>，解压到一个不会被误删的文件夹。</p>
+            </div>
+            <div class="step-demo" aria-hidden="true">
+              <span class="demo-file"><span class="demo-file-icon">ZIP</span>picpick-extension.zip</span>
+            </div>
+          </li>
+          <li class="step reveal">
+            <span class="step-num" aria-hidden="true">2</span>
+            <div class="step-body">
+              <h3 class="step-title">打开扩展程序页面</h3>
+              <p class="step-text">在地址栏输入 <code>chrome://extensions</code> 并回车，打开页面右上角的「开发者模式」开关。</p>
+            </div>
+            <div class="step-demo" aria-hidden="true">
+              <span class="demo-address">chrome://extensions</span>
+              <span class="demo-toggle"><span>开发者模式</span><i></i></span>
+            </div>
+          </li>
+          <li class="step reveal">
+            <span class="step-num" aria-hidden="true">3</span>
+            <div class="step-body">
+              <h3 class="step-title">加载已解压的扩展程序</h3>
+              <p class="step-text">点击「加载已解压的扩展程序」，选择刚才解压出的文件夹（文件夹里能看到 <code>manifest.json</code>）。</p>
+            </div>
+            <div class="step-demo" aria-hidden="true">
+              <span class="demo-button">加载已解压的扩展程序</span>
+            </div>
+          </li>
+          <li class="step reveal">
+            <span class="step-num" aria-hidden="true">4</span>
+            <div class="step-body">
+              <h3 class="step-title">打开商品页，开始拾图</h3>
+              <p class="step-text">进入任意淘宝、天猫、京东或拼多多商品详情页，点击右下角的「获取图片」，结果会在新标签页打开。</p>
+            </div>
+            <div class="step-demo" aria-hidden="true">
+              <span class="demo-pill"><svg><use href="#logo"/></svg>获取图片</span>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section faq" id="faq" aria-labelledby="faq-title">
+      <div class="container faq-inner">
+        <aside class="privacy reveal" aria-labelledby="privacy-title">
+          <svg class="privacy-icon" viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M24 4l16 6v12c0 10-7 18-16 22C15 40 8 32 8 22V10z" fill="#0F766E"/>
+            <rect x="17" y="21" width="14" height="11" rx="2.5" fill="#fff"/>
+            <path d="M20 21v-3a4 4 0 0 1 8 0v3" fill="none" stroke="#fff" stroke-width="2.4"/>
+            <circle cx="24" cy="26.5" r="1.8" fill="#F97316"/>
+          </svg>
+          <h2 class="privacy-title" id="privacy-title">图片只在你的浏览器里处理</h2>
+          <p class="privacy-text">拾图没有服务器。提取、转码、打包都在你的电脑上完成。</p>
+          <ul class="privacy-list">
+            <li>不上传图片，也不上传你浏览的网页</li>
+            <li>不收集账号、浏览记录等个人信息，没有统计代码</li>
+            <li>只在商品详情页运行，不读取其他网站的内容</li>
+            <li>设置只保存在本机浏览器中，卸载插件即全部清除</li>
+          </ul>
+        </aside>
+
+        <div class="faq-list">
+          <h2 class="section-title reveal" id="faq-title">常见问题</h2>
+          <details class="faq-item reveal">
+            <summary>支持哪些网站？</summary>
+            <p>淘宝（<code>item.taobao.com</code>）、天猫（<code>detail.tmall.com</code>，含天猫超市）、京东（<code>item.jd.com</code> 与移动版）、拼多多（<code>mobile.yangkeduo.com</code> 及商家后台 <code>mms.pinduoduo.com</code>）的商品详情页。在其他页面上不会显示按钮。</p>
+          </details>
+          <details class="faq-item reveal">
+            <summary>为什么有些详情图没有提取到？</summary>
+            <p>很多详情图要滚动到可见区域才会加载。点按钮旁边的「⋯」，打开「自动滚动加载」，拾图会先把页面滚到底部、等图片加载后再提取。滚动过程中再点一次按钮可以提前停止。</p>
+          </details>
+          <details class="faq-item reveal">
+            <summary>下载的图片保存在哪里？</summary>
+            <p>保存在浏览器的默认下载文件夹。勾选「放进以商品标题命名的文件夹」后，会自动创建以商品标题命名的子文件夹；下载完成后可以在进度面板里点「打开下载文件夹」。</p>
+          </details>
+          <details class="faq-item reveal">
+            <summary>为什么统一转成 PNG？</summary>
+            <p>PNG 是无损格式，几乎所有修图、排版和办公软件都能直接打开；而 WEBP、AVIF 在一些常用软件里还打不开。转换在本机完成，不经过任何服务器。</p>
+          </details>
+          <details class="faq-item reveal">
+            <summary>可以在 Edge 等其他浏览器使用吗？</summary>
+            <p>可以在 Edge、Brave 等 Chromium 内核浏览器中使用，安装方法相同；Edge 的扩展页面地址是 <code>edge://extensions</code>。浏览器版本需要相当于 Chrome 116 或更高。</p>
+          </details>
+          <details class="faq-item reveal">
+            <summary>下载的图片可以商用吗？</summary>
+            <p>拾图只是帮你保存页面上公开展示的图片，图片的版权属于商家或原作者。用于商业用途之前，请先取得权利人的授权。</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta" id="download" aria-labelledby="download-title">
+      <div class="container">
+        <div class="cta-card reveal">
+          <div class="cta-copy">
+            <h2 class="cta-title" id="download-title">下一次存商品图，只需要点一下</h2>
+            <p class="cta-text">免费使用，不需要注册账号。下载压缩包后，按上面的四步完成安装。</p>
+            <p class="cta-meta"><!-- build:zip-meta -->版本 1.0.0，压缩包约 65 KB<!-- /build:zip-meta --></p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn btn-primary btn-lg" href="download/picpick-extension.zip" download>下载插件</a>
+            <a class="btn btn-on-dark btn-lg" href="#install">查看安装步骤</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="#top" aria-label="回到顶部">
+          <svg class="brand-logo" aria-hidden="true"><use href="#logo"/></svg>
+          <span class="brand-name">拾图</span>
+          <span class="brand-en">PicPick</span>
+        </a>
+        <p class="footer-text">电商商品图提取与批量下载插件</p>
+      </div>
+      <nav class="footer-nav" aria-label="页脚导航">
+        <a href="#intro">产品介绍</a>
+        <a href="#features">核心功能</a>
+        <a href="#install">安装步骤</a>
+        <a href="#faq">常见问题</a>
+        <a href="download/picpick-extension.zip" download>下载插件</a>
+      </nav>
+      <p class="footer-copy">© 2026 拾图 PicPick<br>AI 编程实训项目，所有处理均在本地完成</p>
+    </div>
+  </footer>
+
+  <script src="assets/js/main.js" defer></script>
+</body>
+</html>
