@@ -9,6 +9,7 @@ import { readZip } from '../helpers/zip-reader.mjs';
 import {
   createImageFactory,
   fixtureHtml,
+  getServiceWorker,
   hasChrome,
   launchWithExtension,
   routeRequests,
@@ -306,6 +307,13 @@ describe.skipIf(!hasChrome())('拾图插件端到端（headless Chrome）', () =
     expect(entries.every((e) => e.method === 0 && (e.flags & 0x0800) !== 0)).toBe(true);
     expect(entries.every((e) => isPng(e.data))).toBe(true);
     expect(readPngInfo(entries[17].data)).toMatchObject({ width: 1200, height: 800 });
+
+    // 任务全部结束后 offscreen 文档被关闭，不常驻后台
+    const worker = await getServiceWorker(ctx.browser, ctx.extensionId);
+    await waitFor(
+      () => worker.evaluate(async () => (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length === 0),
+      { message: 'offscreen 文档没有在任务结束后关闭' }
+    );
     // 恢复默认设置，避免影响后续用例
     await gallery.click('#opt-zip');
     await gallery.close();

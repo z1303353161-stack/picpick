@@ -16,6 +16,7 @@ npm test                    # 单元测试（Vitest + jsdom）
 npm run test:e2e            # 端到端测试与官网截图（需要本机安装 Google Chrome）
 ```
 
+- 环境：Node 22.22+ 或 24.15+（jsdom、Vitest 的要求）；端到端测试默认使用 `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`，其他路径用环境变量 `CHROME_PATH` 指定，未安装 Chrome 时自动跳过。
 - 加载插件：Chrome 打开 `chrome://extensions` → 打开“开发者模式” → “加载已解压的扩展程序” → 选择 `extension/` 目录。
 - 修改插件代码后在扩展管理页点“重新加载”，并刷新商品页。
 - 官网：直接双击 `docs/index.html`，或在 `docs/` 下起任意静态服务器。
@@ -27,7 +28,7 @@ npm run test:e2e            # 端到端测试与官网截图（需要本机安�
 - `extension/content/`：只在商品页运行的内容脚本，注入顺序以 `shared/constants.js` 中的 `CONTENT_SCRIPT_FILES` 和 `manifest.json` 为准，两处必须保持一致。
 - `extension/background/`：service worker 与下载调度；`extension/offscreen/`：图片转 PNG、ZIP 组装与 Blob URL；`extension/gallery/`：结果页。
 - `docs/`：官网，纯 HTML + CSS + 原生 JS，**所有资源使用相对路径**，不使用 ES Module（保证 `file://` 双击可用），不引用任何 CDN、外部字体或外部图片。
-- `scripts/`：Node 脚本（ESM，`.mjs`）；`tests/`：夹具、单元测试、端到端测试。
+- `scripts/`：Node 脚本（ESM，`.mjs`）；`tests/`：`fixtures/` 夹具、`helpers/` 测试工具（加载插件脚本、独立 ZIP 解析器）、`unit/` 单元测试、`e2e/` 端到端测试（`e2e/helpers/` 负责启动浏览器、请求路由与测试图片）。
 
 ## 代码风格
 

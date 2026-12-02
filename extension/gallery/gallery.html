@@ -47,6 +47,11 @@
 
     <div class="layout">
       <aside class="filters" id="filters" aria-label="筛选、排序与下载设置">
+        <button class="filters-toggle" type="button" id="filters-toggle" aria-expanded="false" aria-controls="filters-body">
+          <span>筛选与下载设置</span>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="filters-body" id="filters-body">
         <section class="filter-group">
           <h2 class="filter-title">图片格式</h2>
           <div class="format-list" id="format-list"></div>
@@ -76,6 +81,7 @@
           <label class="check-row"><input type="checkbox" id="opt-zip"><span>多张时打包为 ZIP</span></label>
           <p class="filter-hint">全部转为 PNG，命名为 <code>商品图_001.png</code> 起的连续编号</p>
         </section>
+        </div>
       </aside>
 
       <section class="results" aria-label="提取到的图片">

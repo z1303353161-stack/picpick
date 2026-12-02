@@ -11,6 +11,7 @@
   const { sanitizeSegment, isSafeRelativePath } = PicPick.filename;
 
   let creatingOffscreen = null;
+  let closingOffscreen = null;
   let activeJobs = 0;
 
   /* ---------------- offscreen 文档 ---------------- */
@@ -24,6 +25,8 @@
   }
 
   async function ensureOffscreenDocument() {
+    // 上一个任务正在关闭文档时，等它关完再判断，避免拿到一个即将消失的文档
+    if (closingOffscreen) await closingOffscreen;
     if (await hasOffscreenDocument()) return;
     // 并发任务可能同时请求创建，共用同一个 Promise，避免 “Only a single offscreen document may be created”
     if (!creatingOffscreen) {
@@ -41,12 +44,17 @@
   }
 
   async function closeOffscreenIfIdle() {
+    if (activeJobs > 0 || closingOffscreen) return;
+    if (!(await hasOffscreenDocument().catch(() => false))) return;
+    // 等待期间可能有新任务开始（activeJobs 在任务的第一个 await 之前就已加一），需要再检查一次
     if (activeJobs > 0) return;
-    try {
-      if (await hasOffscreenDocument()) await chrome.offscreen.closeDocument();
-    } catch (error) {
-      // 文档可能已被关闭，忽略
-    }
+    closingOffscreen = chrome.offscreen
+      .closeDocument()
+      .catch(() => {}) // 文档可能已被关闭，忽略
+      .finally(() => {
+        closingOffscreen = null;
+      });
+    await closingOffscreen;
   }
 
   async function callOffscreen(type, payload) {
@@ -233,8 +241,9 @@
         type: DL.DONE,
         total,
         succeeded: succeeded.length,
+        // 文件名带补零序号，按文件名排序即与用户看到的编号顺序一致
         failed: failed
-          .sort((a, b) => a.index - b.index)
+          .sort((a, b) => (a.fileName < b.fileName ? -1 : a.fileName > b.fileName ? 1 : 0))
           .map(({ index, url, fileName, error }) => ({ index, url, fileName, error })),
         cancelled,
         zip: job.zip,

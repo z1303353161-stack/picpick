@@ -63,6 +63,14 @@
 
     function finish(result) {
       setRunning(false);
+      // 任务结束后主动断开长连接，不让空闲连接挂在后台
+      if (port) {
+        try {
+          port.disconnect();
+        } catch (error) {
+          // 连接已由后台断开
+        }
+      }
       port = null;
       lastFailures = result.failed || [];
       setProgress(result.total, result.total);
@@ -132,7 +140,19 @@
       setProgress(0, job.items.length);
       setRunning(true);
 
-      port = chrome.runtime.connect({ name: PORT_DOWNLOAD });
+      try {
+        port = chrome.runtime.connect({ name: PORT_DOWNLOAD });
+      } catch (error) {
+        // 插件在结果页打开期间被重新加载过，旧页面已无法与后台通信
+        finish({
+          total: job.items.length,
+          succeeded: 0,
+          failed: job.items.map((item) => ({ ...item, error: '无法连接下载服务' })),
+          zip: job.options.zip,
+          fatal: '插件已重新加载，请回到商品页重新提取后再下载',
+        });
+        return;
+      }
       port.onMessage.addListener(handleMessage);
       port.onDisconnect.addListener(() => {
         // 后台意外中止（例如插件被重新加载）时给出明确提示

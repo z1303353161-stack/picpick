@@ -219,13 +219,45 @@ code {
 /* ---------------- 筛选面板 ---------------- */
 
 .filters {
-  display: grid;
-  gap: 0;
   padding: var(--sp-2) var(--sp-4);
   border: 1px solid var(--c-line);
   border-radius: var(--r-panel);
   background: var(--c-surface);
   box-shadow: var(--shadow-sm);
+}
+
+.filters-body {
+  display: grid;
+}
+
+/* 手机上筛选面板默认收起，避免占满第一屏 */
+.filters-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--sp-2) 0;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filters-toggle svg {
+  transition: transform 0.2s ease;
+}
+
+.filters.is-open .filters-toggle svg {
+  transform: rotate(180deg);
+}
+
+.filters:not(.is-open) .filters-body {
+  display: none;
+}
+
+.filters.is-open .filters-toggle {
+  border-bottom: 1px solid var(--c-line);
 }
 
 .filter-group {
@@ -513,6 +545,11 @@ input[type="range"] {
   height: 100%;
   object-fit: contain;
   transition: opacity 0.25s ease;
+}
+
+/* 卡片 overflow: hidden 会裁掉外描边，键盘焦点改用内描边 */
+.card-media:focus-visible {
+  outline-offset: -3px;
 }
 
 .card[data-status="loading"] .card-media img {
@@ -961,7 +998,15 @@ input[type="range"] {
     font-size: 24px;
   }
 
-  .filters {
+  .filters-toggle {
+    display: none;
+  }
+
+  .filters:not(.is-open) .filters-body {
+    display: grid;
+  }
+
+  .filters-body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--sp-6);
   }
@@ -1019,6 +1064,9 @@ input[type="range"] {
   .filters {
     position: sticky;
     top: calc(var(--topbar-h) + var(--sp-4));
+  }
+
+  .filters-body {
     grid-template-columns: 1fr;
   }
 

@@ -59,9 +59,10 @@ day3-picpick/
 │   ├── build-zip.mjs             # 打包 extension/ → docs/download/
 │   └── lib/png.mjs               # 极简 PNG 编码 / 解析（脚本与测试共用）
 ├── tests/
-│   ├── fixtures/                 # 模拟淘宝 / 天猫 / 京东 / 拼多多详情页的 HTML
+│   ├── fixtures/                 # 模拟淘宝 / 京东 / 拼多多详情页的 HTML，以及空页面、滚动加载页、非详情页
+│   ├── helpers/                  # 加载插件脚本（jsdom / 独立命名空间）、独立实现的 ZIP 解析器
 │   ├── unit/                     # Vitest 单元测试
-│   ├── e2e/                      # puppeteer 端到端测试、官网截图检查
+│   ├── e2e/                      # puppeteer 端到端测试、官网截图检查（helpers/ 为启动浏览器与路由表）
 │   └── screenshots/              # 官网截图（已加入 .gitignore）
 ├── PRD.md / TECH_DESIGN.md / AGENTS.md / README.md / DEMO.md
 ├── vitest.config.mjs / vitest.e2e.config.mjs
@@ -122,7 +123,7 @@ DownloadJob = {
 | background → content | `tabs.sendMessage` | `{ type: 'PICPICK_TRIGGER' }` | 点击工具栏图标时触发提取，返回 `{ ok, isProductPage }` |
 | background → content | `tabs.sendMessage` | `{ type: 'PICPICK_PING' }` | 判断内容脚本是否存在，不存在则用 `scripting.executeScript` 补注入 |
 | gallery ↔ background | `runtime.connect({ name: 'picpick-download' })` 长连接 | gallery 发 `START`（DownloadJob）/ `CANCEL`；后台回 `STARTED`、`ITEM_DONE`、`ITEM_FAILED`、`PHASE`、`DONE` | 长连接让进度实时回传，也让 service worker 在任务期间保持活跃 |
-| background → offscreen | `runtime.sendMessage`（`target: 'offscreen'`） | `CONVERT`：`{ url, keep }` → `{ ok, blobUrl?, width, height, bytes, converted }`；`BUILD_ZIP`：`{ jobId, files }` → `{ ok, blobUrl, bytes }`；`REVOKE`：`{ blobUrl }`；`DROP_JOB`：`{ jobId }` | 其余扩展页面忽略带 `target: 'offscreen'` 的消息 |
+| background → offscreen | `runtime.sendMessage`（`target: 'offscreen'`） | `CONVERT`：`{ url, jobId?, name? }` → `{ ok, blobUrl?, width, height, bytes, converted }`（带 `jobId` 时为 ZIP 模式，PNG 暂存在 offscreen 内存中，不返回 Blob URL）；`BUILD_ZIP`：`{ jobId }` → `{ ok, blobUrl, count, bytes }`；`REVOKE`：`{ blobUrl }`；`DROP_JOB`：`{ jobId }` | 其余扩展页面忽略带 `target: 'offscreen'` 的消息；失败时统一返回 `{ ok: false, error }`（中文原因） |
 
 ## 5. 关键流程
 
@@ -151,7 +152,7 @@ sequenceDiagram
   B-->>G: DONE（失败清单）
 ```
 
-ZIP 模式下，offscreen 文档在 `CONVERT(keep=true)` 时把 PNG 字节暂存在内存中，全部完成后 `BUILD_ZIP` 组装为一个 ZIP，再交给后台下载。
+ZIP 模式下，offscreen 文档在 `CONVERT`（带 `jobId`）时把 PNG 字节暂存在内存中，全部完成后 `BUILD_ZIP` 按文件名排序组装为一个 ZIP，再交给后台下载。任务结束且没有其他任务时，后台关闭 offscreen 文档。
 
 ## 6. 关键技术难点与对策
 
@@ -165,8 +166,9 @@ ZIP 模式下，offscreen 文档在 `CONVERT(keep=true)` 时把 PNG 字节暂存
 | 转 PNG 时跨域画布污染 | 不用 `<img>` 绘制，而是在扩展源中 `fetch` 得到 Blob，再 `createImageBitmap` 解码后画到 `OffscreenCanvas`，画布不会被污染 |
 | Service worker 不能创建 Blob URL，消息不能传二进制 | 抓取、转换、ZIP 组装都放在 offscreen 文档（理由 `BLOBS`）中，只把 Blob URL 字符串交给后台下载；下载完成后通知 offscreen 回收 URL，任务结束后关闭 offscreen 文档 |
 | data URL 超过 2MB 无法下载 | 不使用 data URL，统一使用 Blob URL |
-| Service worker 30 秒空闲回收 | 下载期间使用长连接 Port 回传进度，且持续调用扩展 API，保持 worker 活跃；任务状态不依赖全局变量跨唤醒保存 |
-| 中文文件名、非法字符 | `filename.js` 清洗 `\/:*?"<>|~` 与控制字符、首尾的点和空格、Windows 保留名，限制长度；ZIP 设置通用标志位第 11 位（UTF-8） |
+| Service worker 30 秒空闲回收 | 下载期间使用长连接 Port 回传进度，且持续调用扩展 API，保持 worker 活跃；任务状态不依赖全局变量跨唤醒保存；任务结束后结果页主动断开连接 |
+| 多个任务并发与 offscreen 文档生命周期 | 创建与关闭都用共享 Promise 串行化：关闭前二次确认没有进行中的任务，新任务先等待正在进行的关闭完成，避免拿到即将销毁的文档 |
+| 中文文件名、非法字符 | `filename.js` 清洗 `\/:*?"<>|~` 与控制字符、格式字符（零宽字符等）、首尾的点和空格、Windows 保留名，按码点限制长度；后台只接受不含目录的 PNG 文件名，保存前用 `isSafeRelativePath` 再校验一次完整路径；ZIP 设置通用标志位第 11 位（UTF-8） |
 | 电商页面 CSS 冲突、遮挡操作 | Shadow DOM 隔离；宿主元素 `all: initial`；按钮固定在右下角并抬高到购买栏之上；可最小化 |
 | 单页应用切换商品不刷新页面 | 内容脚本匹配整个域名，每秒对比一次 `location.href`，用详情页规则决定显示 / 隐藏 |
 | 插件更新后旧内容脚本失效 | 捕获 `Extension context invalidated`，按钮提示“插件已更新，请刷新页面” |

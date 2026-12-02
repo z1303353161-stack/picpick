@@ -470,6 +470,10 @@
       });
     }
     $('opt-folder').addEventListener('change', (event) => saveSettings({ useFolder: event.target.checked }));
+    $('filters-toggle').addEventListener('click', () => {
+      const open = $('filters').classList.toggle('is-open');
+      $('filters-toggle').setAttribute('aria-expanded', String(open));
+    });
     $('opt-zip').addEventListener('change', (event) => saveSettings({ zip: event.target.checked }));
   }
 
