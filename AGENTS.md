@@ -35,6 +35,7 @@ npm run test:e2e            # 端到端测试与官网截图（需要本机安�
 - 标识符用英文，界面文案与文档用简体中文；关键逻辑写中文注释，说明“为什么”而不是复述代码。
 - 2 空格缩进、单引号、语句末尾加分号；优先 `const`，函数保持短小、单一职责。
 - 纯函数优先：能放进 `shared/` 或 `gallery-model.js` 的逻辑不要写进 DOM 代码里，方便单测。
+- 新增平台素材 / 商品图目录 / 脚本数据规则时，改 `shared/url-utils.js` 里的 `SITE_ASSET_RULES`、`PRODUCT_PATH_RULES`、`SCRIPT_IMAGE_RULES` 规则表，并在夹具与单元测试里加入对应样例。
 - 新增消息类型先在 `shared/constants.js` 的 `MSG` 中声明，再在 `TECH_DESIGN.md` 的消息协议表中补充。
 - CSS 使用变量（颜色、间距、圆角、阴影），配色遵守品牌：青绿 `#0F766E` 系为主色、珊瑚橙 `#F97316` 系为强调色、米白背景，禁止蓝紫渐变。
 - 不留 TODO、占位功能或调试输出（`console.log`）；错误要给用户可读的中文原因。

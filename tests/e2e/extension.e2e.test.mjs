@@ -19,6 +19,9 @@ import {
 import { INTERCEPT_PATTERNS, PAGE_ROUTES, imageSpecFor } from './helpers/routes.mjs';
 
 const JD_URL = 'https://item.jd.com/100000000001.html';
+const JD_MOBILE_URL = 'https://item.m.jd.com/product/100000000005.html';
+const IPHONE_UA =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
 const JD_TITLE = '声屿 无线降噪蓝牙耳机 Pro 2 星空灰';
 
 /* ---------------- 页面操作小工具 ---------------- */
@@ -332,6 +335,64 @@ describe.skipIf(!hasChrome())('拾图插件端到端（headless Chrome）', () =
     await emptyGallery.waitForFunction(() => document.getElementById('empty-title').textContent === '提取结果已失效');
     expect(await emptyGallery.$eval('.toolbar', (el) => el.hidden)).toBe(true);
     await emptyGallery.close();
+    await page.close();
+  });
+
+  it('京东移动版：按显示尺寸过滤站点素材，从页面数据补充主图，同一 jfs 的不同尺寸合并', async () => {
+    const page = await ctx.browser.newPage();
+    await page.setUserAgent(IPHONE_UA);
+    await page.setViewport({ width: 430, height: 820, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    await page.goto(JD_MOBILE_URL);
+    await waitForWidget(page);
+    const mobileGallery = await extractAndOpenGallery(page);
+    await mobileGallery.setViewport({ width: 430, height: 820 });
+
+    const urls = await mobileGallery.$$eval('.card .card-media img', (imgs) => imgs.map((img) => img.src));
+    expect(urls).toEqual(
+      expect.arrayContaining([
+        'https://m.360buyimg.com/mobilecms/jfs/t1/228330/2/37905/152172/67b7dff8F14695e2b/da9ac498e410fba2.jpg',
+        'https://m.360buyimg.com/mobilecms/jfs/t3310/143/1379472768/437459/d9d8bd99/582435faN7c9dd621.jpg',
+        'https://m.360buyimg.com/mobilecms/jfs/t1/124611/7/14734/182164/5f8668bcEbb6c2128/b952ef43a6afd2ba.jpg',
+        'https://jvod.300hu.com/img/2020/39649793/1/img2.jpg',
+      ])
+    );
+    // 站点素材一张都不能出现：弹层、自营标签、排行榜、店铺 logo、播放按钮、骨架屏、页面图标
+    const joined = urls.join('\n');
+    for (const fragment of ['storage.360buyimg.com', 'jstatic.3.cn', '/rank/', 'popshop', '/img/jfs', 'jdphoto', 'data:image']) {
+      expect(joined).not.toContain(fragment);
+    }
+    // 页面数据中的主图（s750 / s1265 与 n4 版本）被合并为一张；显示 32×32 的通用素材按图标过滤
+    expect(urls).toHaveLength(6);
+    expect(joined).not.toContain('unknownzone/big-chip.png');
+
+    expect(await mobileGallery.$$eval('.card:not([hidden])', (els) => els.length)).toBe(6);
+    expect(await mobileGallery.$eval('.card:not([hidden]) .card-size', (el) => el.textContent)).toBe('1265 × 1265');
+
+    // 提取结果：3 张主图 + 视频封面 + 隐藏横幅 + 普通图片；主图来源包含 back_src 与页面脚本数据
+    const worker = await getServiceWorker(ctx.browser, ctx.extensionId);
+    const record = await worker.evaluate(async (pageUrl) => {
+      const all = await chrome.storage.session.get(null);
+      return Object.values(all).find((v) => v && v.pageUrl === pageUrl) || null;
+    }, JD_MOBILE_URL);
+    expect(record.images).toHaveLength(6);
+    expect(record.images.slice(0, 3).every((img) => img.restored)).toBe(true);
+    expect(record.images[0].sources).toEqual(expect.arrayContaining(['img-src', 'background', 'lazy:back_src', 'script']));
+    expect(record.stats.junk).toBeGreaterThanOrEqual(10);
+    expect(record.title).toBe('深入理解计算机系统（原书第3版）');
+
+    // 把最小尺寸调到 0 也不会多出被过滤的素材
+    const setRange = (value) =>
+      mobileGallery.evaluate((v) => {
+        const input = document.getElementById('min-size');
+        input.value = String(v);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }, value);
+    await setRange(0);
+    expect(await mobileGallery.$$eval('.card', (els) => els.length)).toBe(6);
+    expect(await mobileGallery.$$eval('.card:not([hidden])', (els) => els.length)).toBe(6);
+    await setRange(100);
+    await mobileGallery.close();
     await page.close();
   });
 

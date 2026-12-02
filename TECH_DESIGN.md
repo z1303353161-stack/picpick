@@ -59,7 +59,7 @@ day3-picpick/
 │   ├── build-zip.mjs             # 打包 extension/ → docs/download/
 │   └── lib/png.mjs               # 极简 PNG 编码 / 解析（脚本与测试共用）
 ├── tests/
-│   ├── fixtures/                 # 模拟淘宝 / 京东 / 拼多多详情页的 HTML，以及空页面、滚动加载页、非详情页
+│   ├── fixtures/                 # 模拟淘宝 / 京东 / 拼多多详情页的 HTML（含按真实页面精简的京东移动版）、空页面、滚动加载页、非详情页
 │   ├── helpers/                  # 加载插件脚本（jsdom / 独立命名空间）、独立实现的 ZIP 解析器
 │   ├── unit/                     # Vitest 单元测试
 │   ├── e2e/                      # puppeteer 端到端测试、官网截图检查（helpers/ 为启动浏览器与路由表）
@@ -72,6 +72,14 @@ day3-picpick/
 ## 3. 数据模型
 
 ```js
+// 内容脚本收集的候选图片（过滤前）
+Candidate = {
+  url: string, source: string,          // 来源：img-src / srcset / lazy:* / background / script …
+  width, height, sizeKnown,             // 当前显示地址的真实像素尺寸（已加载时才有）
+  displayWidth, displayHeight,          // 元素在页面上的显示尺寸（隐藏元素为 0×0）
+  attrTiny                              // width/height 属性为 0 或 1（统计像素、占位图）
+}
+
 // 内容脚本提取出的单张图片
 ImageItem = {
   url: string,          // 已补全、已还原原图的绝对地址（下载与展示都用它）
@@ -159,8 +167,10 @@ ZIP 模式下，offscreen 文档在 `CONVERT`（带 `jobId`）时把 PNG 字节�
 | 难点 | 对策 |
 | --- | --- |
 | 懒加载图片 `src` 是占位图 | 同时读取 `src`、`srcset` 和十余种懒加载属性，占位图被过滤，真实地址被保留；可选自动滚动，触发 IntersectionObserver 类懒加载后二次扫描 |
-| 页面显示的是缩略图 | `url-utils.restoreOriginalUrl` 按 CDN 规则还原：alicdn 截断第一个图片扩展名之后的 `_...` 后缀；360buyimg 把 `/n<数字>/` 改为 `/n0/`、去掉 `s<宽>x<高>_`、`!q70`、`.avif/.webp/.dpg` 追加后缀；拼多多去掉 `imageView2` / `imageMogr2` 参数 |
-| 同一张图多处出现、子域不同 | 去重 key 去掉协议与 hash，`img10/img14.360buyimg.com`、`img/gw/gd1.alicdn.com`、`t00img/t16img.yangkeduo.com` 归一为同一主机 |
+| 页面显示的是缩略图 | `url-utils.restoreOriginalUrl` 按 CDN 规则还原：alicdn 截断第一个图片扩展名之后的 `_...` 后缀；360buyimg 把 `/n<数字>/` 改为 `/n0/`、去掉任意目录下的 `s<宽>x<高>_` 前缀（包括 `mobilecms/s750x750_`、`s1265x1265_`）、`!q70`、`.avif/.webp/.dpg` 追加后缀；拼多多去掉 `imageView2` / `imageMogr2` 参数 |
+| 结果页混入站点 UI 素材 | 三层过滤：①地址规则——`url-utils` 中用规则表（`SITE_ASSET_RULES`）声明各平台的前端静态域名，以及 360buyimg 的 `img/jdphoto/babel/rank/cc/cms/popshop/lme/ling/wq/imagetools` 等素材目录、淘宝的 `tfs/tps` 与 `-tps-宽-高` 命名、拼多多前端域名；②显示尺寸——元素在页面上宽高都在 (0, 64] 时按图标处理（2x/3x 素材原图很大也一并过滤），隐藏元素（0×0）与已知商品图目录（`PRODUCT_PATH_RULES`）不参与该规则；③内联 data: 图片一律视为占位 / 遮罩 |
+| 未登录时主图只有一张 | 内容脚本读取内联 `<script>` 文本，用按平台的 `SCRIPT_IMAGE_RULES` 找出商品图专用目录（`n0~n12`、`mobilecms`）下的 `jfs` 地址（兼容 JSON 中的 `\/` 转义），与 DOM 中得到的图片一样还原、去重 |
+| 同一张图多处出现、子域不同 | 去重 key 去掉协议与 hash，`img10/img14.360buyimg.com`、`img/gw/gd1.alicdn.com`、`t00img/t16img.yangkeduo.com` 归一为同一主机；京东统一取 `/jfs/` 之后的部分，因此 `n1`、`n4`、`mobilecms/s750x750_` 等不同尺寸版本归为一张原图。过滤判断按“去重组”进行，避免同一张图的某个版本被识别为图标后另一个版本又漏进来 |
 | 尺寸未知（未加载的懒加载图、缩略图还原后） | 内容脚本只在“尺寸确实已知且未被还原”时按尺寸过滤 1×1 与小图标；最终的最小尺寸筛选放到结果页，在图片真实加载后按 `naturalWidth/Height` 判断，阈值可调 |
 | 京东 `data-url="jfs/t1/..."` 这类非 URL 的相对片段 | 平台规则把 `jfs/` 开头的片段映射到 `https://img14.360buyimg.com/n0/` |
 | 转 PNG 时跨域画布污染 | 不用 `<img>` 绘制，而是在扩展源中 `fetch` 得到 Blob，再 `createImageBitmap` 解码后画到 `OffscreenCanvas`，画布不会被污染 |
@@ -187,6 +197,6 @@ ZIP 模式下，offscreen 文档在 `CONVERT`（带 `jobId`）时把 PNG 字节�
 
 ## 8. 测试策略
 
-- **单元测试（Vitest + jsdom）**：URL 工具（补全、srcset、还原、去重 key、格式、垃圾图）、平台识别与标题清洗、四个夹具页面的完整提取结果、文件名生成、CRC32 与 ZIP 结构（用 Node `zlib.crc32` 交叉校验）、PNG 工具、结果页筛选 / 排序 / 选择逻辑。
-- **端到端测试（puppeteer-core + headless Chrome）**：安装扩展 → 打开映射到夹具的京东详情页 → 校验按钮出现、非详情页不出现 → 点击后结果页打开且图片数量正确 → 下载 PNG 并在临时下载目录校验文件名与 PNG 签名 → 打包 ZIP 并校验条目。
+- **单元测试（Vitest + jsdom）**：URL 工具（补全、srcset、还原、去重 key、格式、垃圾图、站点素材与商品图目录规则、脚本数据提取）、平台识别与标题清洗、各夹具页面的完整提取结果（含京东移动版）、按显示尺寸识别图标（直接传入显示尺寸的纯函数用例，jsdom 本身没有布局）、文件名生成、CRC32 与 ZIP 结构（用 Node `zlib.crc32` 交叉校验）、PNG 工具、结果页筛选 / 排序 / 选择逻辑。
+- **端到端测试（puppeteer-core + headless Chrome）**：安装扩展 → 打开映射到夹具的京东详情页 → 校验按钮出现、非详情页不出现 → 点击后结果页打开且图片数量正确 → 下载 PNG 并在临时下载目录校验文件名与 PNG 签名 → 打包 ZIP 并校验条目；另用 iPhone UA + 430×820 视口打开京东移动版夹具，在真实布局下验证按显示尺寸过滤素材、脚本数据补充主图、同一 jfs 多尺寸合并。
 - **官网检查**：headless Chrome 在 1440 / 768 / 375（另加 320）宽度截图到 `tests/screenshots/`，断言无横向滚动、所有链接为相对路径、下载文件存在。

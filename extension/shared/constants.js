@@ -72,6 +72,8 @@
 
     // 内容脚本只在“真实尺寸已知”时用这个硬阈值剔除小图标，最终阈值由结果页决定
     ICON_MAX_SIZE: 32,
+    // 页面上显示的宽和高都不超过该值（且大于 0）的图片按图标处理，即使原图很大（如 2x/3x 素材）
+    ICON_DISPLAY_MAX: 64,
 
     DOWNLOAD_CONCURRENCY: 3,
     FETCH_TIMEOUT_MS: 30000,

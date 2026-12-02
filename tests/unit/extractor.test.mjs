@@ -40,7 +40,8 @@ describe('京东夹具 jd-item.html', () => {
   });
 
   it('过滤 logo、图标、SVG、雪碧图、占位图、1×1 统计像素和头像', () => {
-    expect(result.stats.junk).toBe(10);
+    // junk 按“被过滤的不同图片”计数：blank.gif 出现了 3 次，只算 1 张
+    expect(result.stats.junk).toBe(8);
     const joined = urls.join('\n');
     for (const fragment of ['logo-201305', 'arrow-down.svg', 'cart-icon', 'newicon', 'blank.gif', 'log.gif', 'avatar', 'data:image/gif']) {
       expect(joined).not.toContain(fragment);

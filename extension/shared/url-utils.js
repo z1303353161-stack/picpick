@@ -1,5 +1,6 @@
 /**
- * URL 工具：补全绝对地址、解析 srcset、缩略图还原原图、去重 key、格式推断、垃圾图识别。
+ * URL 工具：补全绝对地址、解析 srcset、缩略图还原原图、去重 key、格式推断、
+ * 站点素材 / 商品图规则、脚本中的商品图地址。
  * 全部是纯函数（只依赖标准 URL 对象），内容脚本、结果页与单元测试共用。
  */
 (function (root) {
@@ -21,8 +22,89 @@
     ((endsWith(host, 'yangkeduo.com') || endsWith(host, 'pinduoduo.com')) && /img|pic|image/.test(host));
   const isKnownCdn = (host) => isAlicdnHost(host) || isJdImageHost(host) || isPddImageHost(host);
 
-  // 只存放界面素材（图标、logo、雪碧图、字体图标）的静态域名
-  const UI_ASSET_HOSTS = ['g.alicdn.com', 'at.alicdn.com', 'assets.alicdn.com', 'misc.360buyimg.com', 'static.360buyimg.com'];
+  /* ---------------- 平台规则表（新增规则只需改这里） ---------------- */
+
+  /**
+   * 站点素材规则：命中即视为界面图片（图标、标签、背景、logo、活动横幅等），不是商品图。
+   * - hosts：整个域名都是前端静态资源；
+   * - hostSuffix + path：某个图片服务下专门存放设计素材的目录或文件名。
+   */
+  const SITE_ASSET_RULES = Object.freeze([
+    // 淘宝 / 天猫：前端资源与 iconfont 域名；tfs / tps 目录、文件名带“-tps-宽-高”的都是设计素材
+    { platform: 'taobao', hosts: ['g.alicdn.com', 'at.alicdn.com', 'assets.alicdn.com'] },
+    { platform: 'taobao', hostSuffix: 'alicdn.com', path: /^\/(?:tfs|tps)\//i },
+    { platform: 'taobao', hostSuffix: 'alicdn.com', path: /-tps-\d+-\d+\.[a-z]+$/i },
+    // 京东：前端静态资源域名
+    {
+      platform: 'jd',
+      hosts: ['misc.360buyimg.com', 'static.360buyimg.com', 'storage.360buyimg.com', 'wq.360buyimg.com', 'jstatic.3.cn'],
+    },
+    // 京东图片服务按“业务目录”区分用途：img 通用素材、jdphoto 设计稿、babel 活动页、rank 排行榜、
+    // cc 营销标签、cms 页面装修、popshop 店铺 logo 与装修、lme / ling / wq / imagetools 各前端团队素材；
+    // 商品图在 n0~n12、mobilecms、sku、imgzone 等目录，不受影响
+    {
+      platform: 'jd',
+      hostSuffix: '360buyimg.com',
+      path: /^\/(?:img|jdphoto|babel|rank|cc|cms|popshop|lme|ling|wq|imagetools)\//i,
+    },
+    // 拼多多：前端资源域名
+    { platform: 'pdd', hosts: ['funimg.pddpic.com', 'static.pddpic.com'] },
+  ]);
+
+  /**
+   * 已知的商品图目录：这些地址即使在页面上显示得很小（缩略图列表、商家后台的预览）也是商品图，
+   * 不按“显示尺寸很小”判定为图标。
+   */
+  const PRODUCT_PATH_RULES = Object.freeze([
+    { platform: 'jd', hostSuffix: '360buyimg.com', path: /^\/(?:n\d+|mobilecms|sku|imgzone|popWareDetail|vc)\//i },
+    { platform: 'pdd', hostSuffix: 'pddpic.com', path: /^\/(?:mms-material-img|garner-api|gaudit-image)\//i },
+    { platform: 'pdd', hostSuffix: 'yangkeduo.com', path: /^\/(?:goods|images)\//i },
+  ]);
+
+  /**
+   * 内联脚本 / JSON 数据中的商品图地址（按平台）。
+   * 京东移动版会把主图写在页面数据里（如 _firstImg、分享配置），形如 //m.360buyimg.com/mobilecms/s750x750_jfs/...；
+   * 只匹配商品图专用的 n0~n12 与 mobilecms 目录，避免把脚本里的界面素材带进结果。
+   */
+  const SCRIPT_IMAGE_RULES = Object.freeze({
+    jd: [
+      /(?:https?:)?\/\/(?:img\d*|m)\.360buyimg\.com\/(?:n\d+|mobilecms)\/(?:s\d+x\d+_)?jfs\/[^"'\s<>()\\,]+?\.(?:jpe?g|png|webp|gif)(?:![^"'\s<>()\\,]*)?/gi,
+    ],
+  });
+
+  function matchRule(rule, host, path) {
+    if (rule.hosts) return rule.hosts.includes(host);
+    return endsWith(host, rule.hostSuffix) && rule.path.test(path);
+  }
+
+  /** 是否位于已知的商品图目录 */
+  function isProductImageUrl(url) {
+    let u;
+    try {
+      u = new URL(url);
+    } catch (e) {
+      return false;
+    }
+    const host = u.hostname.toLowerCase();
+    return PRODUCT_PATH_RULES.some((rule) => matchRule(rule, host, u.pathname));
+  }
+
+  /** 该平台是否有脚本数据规则（没有时内容脚本无需读取脚本文本） */
+  function hasScriptRules(platformId) {
+    return Boolean(SCRIPT_IMAGE_RULES[platformId]);
+  }
+
+  /** 从脚本文本中找出商品图地址（先把 JSON 中转义的 \/ 还原成 /） */
+  function findScriptImageUrls(text, platformId) {
+    const rules = SCRIPT_IMAGE_RULES[platformId];
+    if (!rules || !text) return [];
+    const source = String(text).replace(/\\\//g, '/');
+    const found = new Set();
+    for (const re of rules) {
+      for (const m of source.matchAll(re)) found.add(m[0]);
+    }
+    return [...found];
+  }
 
   /* ---------------- 地址补全 ---------------- */
 
@@ -255,15 +337,14 @@
     /(?:^|[/_.-])(?:icons?|ico|iconfont|logos?|sprites?|favicon|badges?|emoji|emoticons?|avatars?|arrows?|btn|buttons?)(?=[/_.\-\d]|$)/i;
 
   /**
-   * 判断是否是图标、logo、占位图等“非商品图”。
-   * @returns {string} 原因（svg / icon / placeholder / ui-asset），空字符串表示不是垃圾图
+   * 判断是否是图标、logo、占位图、站点素材等“非商品图”（只看地址）。
+   * @returns {string} 原因（svg / inline / icon / placeholder / ui-asset），空字符串表示不是垃圾图
    */
   function junkReason(url) {
     const s = String(url || '');
     if (/^data:/i.test(s)) {
-      if (/^data:image\/svg/i.test(s)) return 'svg';
-      // 体积很小的内联图片几乎都是占位图
-      return s.length < 2000 ? 'placeholder' : '';
+      // 这些电商平台的商品图都放在 CDN 上，内联 data: 图片只用于占位、遮罩、骨架屏和小图标
+      return /^data:image\/svg/i.test(s) ? 'svg' : 'inline';
     }
     let u;
     try {
@@ -280,7 +361,8 @@
     }
     if (/\.svg$/.test(path)) return 'svg';
     if (/\.ico$/.test(path)) return 'icon';
-    if (UI_ASSET_HOSTS.includes(host)) return 'ui-asset';
+    if (SITE_ASSET_RULES.some((rule) => matchRule(rule, host, path))) return 'ui-asset';
+    if (/^avatars?\d*\./.test(host)) return 'icon'; // 用户头像域名
     if (/(?:^|\/)s\.gif$/.test(path)) return 'placeholder';
     if (PLACEHOLDER_RE.test(path)) return 'placeholder';
     if (ICON_RE.test(path)) return 'icon';
@@ -298,6 +380,11 @@
     sizeHintFromUrl,
     junkReason,
     isKnownCdn,
+    isProductImageUrl,
+    hasScriptRules,
+    findScriptImageUrls,
     hashString,
+    SITE_ASSET_RULES,
+    PRODUCT_PATH_RULES,
   });
 })(typeof globalThis !== 'undefined' ? globalThis : self);

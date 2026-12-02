@@ -189,8 +189,22 @@ describe('junkReason 图标、logo、占位图识别', () => {
     ['https://a.com/img/icon_cart.png', 'icon'],
     ['https://a.com/logo.png', 'icon'],
     ['https://a.com/sprites/a.png', 'icon'],
-    ['https://storage.360buyimg.com/i.imageUpload/avatar_01.png', 'icon'],
-    ['data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'placeholder'],
+    ['https://storage.360buyimg.com/i.imageUpload/avatar_01.png', 'ui-asset'],
+    ['https://a.com/user/avatar_01.png', 'icon'],
+    ['data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'inline'],
+    // 站点素材：京东前端静态资源域名与图片服务的素材目录
+    ['https://storage.360buyimg.com/unionfe/mkt/prod/yinliu/img/joy.png', 'ui-asset'],
+    ['https://storage.360buyimg.com/jxfe/ppms/c/2024/a.png', 'ui-asset'],
+    ['https://jstatic.3.cn/static/info_v1.png?__inline', 'ui-asset'],
+    ['https://m.360buyimg.com/rank/jfs/t1/206038/6/a.png/', 'ui-asset'],
+    ['https://img30.360buyimg.com/popshop/jfs/t1/4619/12/a.jpg', 'ui-asset'],
+    ['https://img12.360buyimg.com/img/jfs/t1/1/a.png', 'ui-asset'],
+    ['https://img30.360buyimg.com/jdphoto/s300x225_jfs/t1/1/a.png', 'ui-asset'],
+    ['https://m.360buyimg.com/babel/jfs/t1/1/a.png', 'ui-asset'],
+    // 淘宝的 tfs / tps 设计素材与文件名里的 -tps- 尺寸约定
+    ['https://img.alicdn.com/tfs/TB1QZN5CYj1gK0jSZFu-24-24.png', 'ui-asset'],
+    ['https://img.alicdn.com/imgextra/i1/O1CN01x-2-tps-48-48.png', 'ui-asset'],
+    ['https://funimg.pddpic.com/mobile_piggy/icon_guarantee.png', 'ui-asset'],
   ])('%s → %s', (url, reason) => {
     expect(U.junkReason(url)).toBe(reason);
   });
@@ -199,11 +213,14 @@ describe('junkReason 图标、logo、占位图识别', () => {
     for (const url of [
       'https://img.alicdn.com/imgextra/i1/2200/O1CN01Logo1xyz_!!2200.jpg',
       'https://img14.360buyimg.com/n0/jfs/t1/100001/1/1001/200000/abcdef0000000001.jpg',
+      'https://m.360buyimg.com/mobilecms/jfs/t1/228330/2/37905/152172/67b7dff8F14695e2b/da9ac498e410fba2.jpg',
       'https://img.pddpic.com/mms-material-img/2024-05-01/sku-cream-01.jpeg',
-      `data:image/jpeg;base64,${'A'.repeat(3000)}`,
+      'https://jvod.300hu.com/vod/product/0/aa8f9/jfs.mp4.jpg',
     ]) {
       expect(U.junkReason(url)).toBe('');
     }
+    // 电商平台的商品图都在 CDN 上，data: 内联图片一律视为占位 / 遮罩，不论大小
+    expect(U.junkReason(`data:image/jpeg;base64,${'A'.repeat(3000)}`)).toBe('inline');
   });
 
   it('从界面素材文件名中读取尺寸提示', () => {
